@@ -52,7 +52,7 @@
         <div class="mb-8 text-center">
             <h1 class="text-3xl font-bold text-blue-800">ระบบทะเบียนหนังสือส่ง</h1>
             <p class="text-gray-600">โรงเรียนบ้านดุซงยอ</p>
-            <div class="print-only mt-4 font-bold text-lg underline">รายงานทะเบียนหนังสือส่ง</div>
+            <div class="print-only mt-4 font-bold text-lg underline text-center">รายงานทะเบียนหนังสือส่ง (เรียงตามลำดับเลขทะเบียน)</div>
         </div>
 
         <div class="form-container p-6 mb-8 no-print border-t-4 border-blue-600">
@@ -121,7 +121,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                         </svg>
-                        พิมพ์รายงาน
+                        พิมพ์รายงาน (เรียงเลขทะเบียน)
                     </button>
                 </div>
                 <div class="relative w-full md:w-64">
@@ -155,7 +155,6 @@
     </div>
 
     <script>
-        // ** สำคัญมาก: โปรดใช้ URL ที่ได้จาก Deploy ล่าสุดของ Google Apps Script **
         const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzIf2tkGjGrgu1l-rKa09t3v1z1m9Rjp42Sqpk8U9_ImvtZNgwW92VKeoDlug3eHbuv/exec';
         
         let documents = [];
@@ -235,14 +234,14 @@
         function formatThaiDateDisplay(val) {
             if (!val) return '';
             const d = new Date(val);
-            if (isNaN(d.getTime())) return val; // หากเป็น String จาก Google Sheet อยู่แล้วให้คืนค่าเลย
+            if (isNaN(d.getTime())) return val;
             let yearBE = d.getFullYear() + (d.getFullYear() < 2400 ? 543 : 0);
             return `${d.getDate()} ${monthsFull[d.getMonth()]} ${yearBE}`;
         }
 
-        function renderTable(filterText = '') {
+        function renderTable(filterText = '', sortAscending = false) {
             dataTable.innerHTML = '';
-            const filteredDocs = documents.filter(doc => {
+            let filteredDocs = documents.filter(doc => {
                 const searchLower = filterText.toLowerCase();
                 return Object.values(doc).some(v => String(v).toLowerCase().includes(searchLower));
             });
@@ -252,8 +251,16 @@
                 return;
             }
 
-            // แสดงรายการโดยเอาอันล่าสุดไว้บนสุด
-            [...filteredDocs].reverse().forEach((doc) => {
+            // การเรียงลำดับข้อมูล
+            if (sortAscending) {
+                // เรียงจากน้อยไปหามาก (สำหรับพิมพ์)
+                filteredDocs.sort((a, b) => parseInt(a.regNo || 0) - parseInt(b.regNo || 0));
+            } else {
+                // เรียงจากมากไปหาน้อย (สำหรับใช้งานหน้าเว็บ)
+                filteredDocs.sort((a, b) => parseInt(b.regNo || 0) - parseInt(a.regNo || 0));
+            }
+
+            filteredDocs.forEach((doc) => {
                 const originalIndex = documents.indexOf(doc);
                 const row = document.createElement('tr');
                 row.className = 'hover:bg-gray-50 transition border-b';
@@ -283,7 +290,6 @@
             regNoInput.value = doc.regNo;
             docNoInput.value = doc.docNo;
             
-            // จัดการแปลงวันที่กลับเป็น ISO เพื่อใส่ใน input date
             if (doc.docDate && typeof doc.docDate === 'string') {
                const parts = doc.docDate.split(' ');
                if (parts.length === 3) {
@@ -325,7 +331,6 @@
             const rawData = Object.fromEntries(new FormData(docForm).entries());
             const index = parseInt(rawData.editIndex);
             
-            // เตรียมรูปแบบวันที่แบบไทยสำหรับ Sheet
             const d = new Date(rawData.docDate);
             const thaiDate = `${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear() + 543}`;
 
@@ -341,7 +346,6 @@
             };
 
             try {
-                // ส่งข้อมูล
                 await fetch(SCRIPT_URL, {
                     method: 'POST',
                     mode: 'no-cors',
@@ -349,7 +353,6 @@
                     body: JSON.stringify(docData)
                 });
 
-                // อัปเดต UI ทันทีไม่ต้องรอ Fetch
                 if (index === -1) {
                     documents.push(docData);
                 } else {
@@ -369,7 +372,7 @@
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = originalBtnHtml;
                     submitBtn.className = 'px-8 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 shadow-md flex items-center';
-                    fetchDocuments(); // รีเฟรชข้อมูลจริง
+                    fetchDocuments();
                 }, 2000);
 
             } catch (error) {
@@ -379,8 +382,23 @@
             }
         });
 
+        // ฟังก์ชันสั่งพิมพ์โดยเรียงเลขทะเบียนน้อยไปมาก
+        function printReport() {
+            const currentSearch = document.getElementById('searchInput').value;
+            // 1. เรียงข้อมูลใหม่แบบน้อยไปมากในตารางก่อนพิมพ์
+            renderTable(currentSearch, true);
+            
+            // 2. สั่งพิมพ์
+            setTimeout(() => {
+                window.print();
+                
+                // 3. หลังพิมพ์ (หรือยกเลิก) ให้กลับมาเรียงแบบล่าสุดอยู่บนเหมือนเดิม
+                renderTable(currentSearch, false);
+            }, 500);
+        }
+
         document.getElementById('refreshBtn').addEventListener('click', fetchDocuments);
-        document.getElementById('printBtn').addEventListener('click', () => window.print());
+        document.getElementById('printBtn').addEventListener('click', printReport);
         document.getElementById('searchInput').addEventListener('input', (e) => renderTable(e.target.value));
         document.getElementById('resetBtn').addEventListener('click', () => setTimeout(setFormDefaults, 10));
 
