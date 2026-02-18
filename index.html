@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบทะเบียนหนังสือส่ง</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .form-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #ffffff;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media print {
+            body { background-color: white; padding: 0; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .form-container { display: none !important; }
+            .max-w-6xl { max-width: 100% !important; margin: 0 !important; }
+            table { width: 100% !important; border-collapse: collapse !important; }
+            th, td { border: 1px solid #000 !important; padding: 8px !important; font-size: 10pt !important; color: black !important; }
+            th { background-color: #f2f2f2 !important; }
+            .shadow-md, .rounded-lg { box-shadow: none !important; border-radius: 0 !important; border: none !important; }
+            .action-col { display: none !important; }
+        }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <div class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-blue-800">ระบบทะเบียนหนังสือส่ง</h1>
+            <p class="text-gray-600">โรงเรียนบ้านดุซงยอ</p>
+            <div class="print-only mt-4 font-bold text-lg underline">รายงานทะเบียนหนังสือส่ง</div>
+        </div>
+
+        <div class="form-container p-6 mb-8 no-print border-t-4 border-blue-600">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h2 id="formTitle" class="text-xl font-semibold text-gray-700">เพิ่มรายการหนังสือส่ง</h2>
+                <div id="connectionStatus" class="flex items-center text-xs font-medium text-blue-600">
+                    <div id="statusDot" class="w-2 h-2 bg-blue-500 rounded-full mr-2 animate-pulse"></div>
+                    <span id="statusText">กำลังโหลดข้อมูล...</span>
+                </div>
+            </div>
+            
+            <form id="docForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input type="hidden" id="editIndex" name="editIndex" value="-1">
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">เลขทะเบียนส่ง</label>
+                    <input type="number" id="regNo" name="regNo" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-50 font-bold text-blue-700 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">เลขที่หนังสือ</label>
+                    <input type="text" id="docNo" name="docNo" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm bg-gray-50 font-bold text-blue-700 focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">ลงวันที่</label>
+                    <input type="date" id="docDate" name="docDate" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">จาก (หน่วยงาน)</label>
+                    <input type="text" id="sender" name="sender" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">ถึง (หน่วยงาน)</label>
+                    <input type="text" id="receiver" name="receiver" list="receiverOptions" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                    <datalist id="receiverOptions">
+                        <option value="ผู้อำนวยการสำนักงานเขตพื้นที่การศึกษาประถมศึกษานราธิวาส เขต 3">
+                        <option value="หัวหน้าส่วนราชการ">
+                        <option value="ผู้ปกครองนักเรียน">
+                    </datalist>
+                </div>
+                <div class="md:col-span-1">
+                    <label class="block text-sm font-medium text-gray-700">เรื่อง</label>
+                    <input type="text" id="subject" name="subject" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                
+                <div class="md:col-span-3 flex justify-end space-x-2 mt-2">
+                    <button type="button" id="cancelEditBtn" class="hidden px-4 py-2 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition">ยกเลิกการแก้ไข</button>
+                    <button type="reset" id="resetBtn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition">ล้างข้อมูล</button>
+                    <button type="submit" id="submitBtn" class="px-8 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition shadow-md flex items-center">
+                        <span id="btnText">บันทึกข้อมูล</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md overflow-hidden">
+            <div class="p-4 bg-gray-50 border-b flex flex-col md:flex-row justify-between items-center gap-4 no-print">
+                <div class="flex items-center space-x-4">
+                    <h3 class="font-bold text-gray-700">รายการทั้งหมด</h3>
+                    <button id="refreshBtn" class="text-blue-600 hover:text-blue-800 text-sm flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        รีเฟรช
+                    </button>
+                    <button id="printBtn" class="text-green-600 hover:text-green-800 text-sm flex items-center font-bold">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        พิมพ์รายงาน
+                    </button>
+                </div>
+                <div class="relative w-full md:w-64">
+                    <input type="text" id="searchInput" placeholder="ค้นหาข้อมูล..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="absolute left-3 top-2.5 text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200" id="mainTable">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ทะเบียนส่ง</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">เลขที่</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ลงวันที่</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">จาก</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ถึง</th>
+                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">เรื่อง</th>
+                            <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase action-col no-print">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTable" class="bg-white divide-y divide-gray-200">
+                        <tr><td colspan="7" class="px-6 py-8 text-center text-gray-400 italic">กำลังโหลดข้อมูลรายการ...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ** สำคัญมาก: โปรดใช้ URL ที่ได้จาก Deploy ล่าสุดของ Google Apps Script **
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzIf2tkGjGrgu1l-rKa09t3v1z1m9Rjp42Sqpk8U9_ImvtZNgwW92VKeoDlug3eHbuv/exec';
+        
+        let documents = [];
+        let isEditing = false;
+
+        const docForm = document.getElementById('docForm');
+        const formTitle = document.getElementById('formTitle');
+        const editIndexInput = document.getElementById('editIndex');
+        const regNoInput = document.getElementById('regNo');
+        const docNoInput = document.getElementById('docNo');
+        const docDateInput = document.getElementById('docDate');
+        const senderInput = document.getElementById('sender');
+        const receiverInput = document.getElementById('receiver');
+        const subjectInput = document.getElementById('subject');
+        const dataTable = document.getElementById('dataTable');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+
+        const START_NUM = 1;
+        const DOC_PREFIX = "ศธ 04218.49/";
+        const DEFAULT_SENDER = "ผู้อำนวยการโรงเรียนบ้านดุซงยอ";
+        const monthsFull = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+
+        function getMaxNumber() {
+            if (documents.length === 0) return 0;
+            const numbers = documents.map(doc => parseInt(doc.regNo)).filter(n => !isNaN(n));
+            return numbers.length > 0 ? Math.max(...numbers) : 0;
+        }
+
+        function setFormDefaults() {
+            if (isEditing) return;
+            const now = new Date();
+            docDateInput.value = now.toISOString().split('T')[0];
+            senderInput.value = DEFAULT_SENDER;
+            receiverInput.value = "";
+            subjectInput.value = "";
+            
+            const nextNum = getMaxNumber() + 1;
+            regNoInput.value = nextNum < START_NUM ? START_NUM : nextNum;
+            docNoInput.value = DOC_PREFIX + regNoInput.value;
+            
+            formTitle.innerText = "เพิ่มรายการหนังสือส่ง";
+            btnText.innerText = "บันทึกข้อมูล";
+            editIndexInput.value = "-1";
+            cancelEditBtn.classList.add('hidden');
+        }
+
+        async function fetchDocuments() {
+            statusText.innerText = 'กำลังดึงข้อมูล...';
+            statusDot.className = 'w-2 h-2 bg-blue-500 rounded-full mr-2 animate-pulse';
+            
+            try {
+                const response = await fetch(SCRIPT_URL);
+                const data = await response.json();
+                documents = Array.isArray(data) ? data : [];
+                localStorage.setItem('doc_registry', JSON.stringify(documents));
+                renderTable();
+                setFormDefaults();
+                statusText.innerText = 'เชื่อมต่อออนไลน์';
+                statusDot.className = 'w-2 h-2 bg-green-500 rounded-full mr-2';
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                statusText.innerText = 'โหมดออฟไลน์';
+                statusDot.className = 'w-2 h-2 bg-orange-500 rounded-full mr-2';
+                const localData = localStorage.getItem('doc_registry');
+                if (localData) {
+                    documents = JSON.parse(localData);
+                    renderTable();
+                    setFormDefaults();
+                }
+            }
+        }
+
+        function formatThaiDateDisplay(val) {
+            if (!val) return '';
+            const d = new Date(val);
+            if (isNaN(d.getTime())) return val; // หากเป็น String จาก Google Sheet อยู่แล้วให้คืนค่าเลย
+            let yearBE = d.getFullYear() + (d.getFullYear() < 2400 ? 543 : 0);
+            return `${d.getDate()} ${monthsFull[d.getMonth()]} ${yearBE}`;
+        }
+
+        function renderTable(filterText = '') {
+            dataTable.innerHTML = '';
+            const filteredDocs = documents.filter(doc => {
+                const searchLower = filterText.toLowerCase();
+                return Object.values(doc).some(v => String(v).toLowerCase().includes(searchLower));
+            });
+
+            if (filteredDocs.length === 0) {
+                dataTable.innerHTML = `<tr><td colspan="7" class="px-6 py-8 text-center text-gray-400 italic">ไม่พบรายการข้อมูล</td></tr>`;
+                return;
+            }
+
+            // แสดงรายการโดยเอาอันล่าสุดไว้บนสุด
+            [...filteredDocs].reverse().forEach((doc) => {
+                const originalIndex = documents.indexOf(doc);
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition border-b';
+                row.innerHTML = `
+                    <td class="px-4 py-4 whitespace-nowrap text-sm font-bold text-blue-800">${doc.regNo || ''}</td>
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${doc.docNo || ''}</td>
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${formatThaiDateDisplay(doc.docDate)}</td>
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${doc.sender || ''}</td>
+                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${doc.receiver || ''}</td>
+                    <td class="px-4 py-4 text-sm text-gray-500">${doc.subject || ''}</td>
+                    <td class="px-4 py-4 whitespace-nowrap text-center text-sm font-medium action-col no-print">
+                        <button onclick="prepareEdit(${originalIndex})" class="text-blue-600 hover:text-blue-900 bg-blue-50 p-1.5 rounded-md" title="แก้ไข">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </button>
+                    </td>
+                `;
+                dataTable.appendChild(row);
+            });
+        }
+
+        window.prepareEdit = function(index) {
+            isEditing = true;
+            const doc = documents[index];
+            editIndexInput.value = index;
+            regNoInput.value = doc.regNo;
+            docNoInput.value = doc.docNo;
+            
+            // จัดการแปลงวันที่กลับเป็น ISO เพื่อใส่ใน input date
+            if (doc.docDate && typeof doc.docDate === 'string') {
+               const parts = doc.docDate.split(' ');
+               if (parts.length === 3) {
+                   const mIdx = monthsFull.indexOf(parts[1]);
+                   const y = parseInt(parts[2]) - 543;
+                   const d = parts[0].padStart(2, '0');
+                   if (mIdx !== -1) docDateInput.value = `${y}-${String(mIdx+1).padStart(2,'0')}-${d}`;
+               }
+            } else {
+                docDateInput.value = new Date(doc.docDate).toISOString().split('T')[0];
+            }
+            
+            senderInput.value = doc.sender;
+            receiverInput.value = doc.receiver;
+            subjectInput.value = doc.subject;
+            
+            formTitle.innerText = "📝 แก้ไขข้อมูล (บันทึกทับ)";
+            btnText.innerText = "อัปเดตข้อมูล";
+            cancelEditBtn.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        cancelEditBtn.addEventListener('click', () => {
+            isEditing = false;
+            docForm.reset();
+            setFormDefaults();
+        });
+
+        regNoInput.addEventListener('input', (e) => {
+            if(!isEditing) docNoInput.value = DOC_PREFIX + e.target.value;
+        });
+
+        docForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const originalBtnHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="loader"></div> <span>บันทึก...</span>';
+            
+            const rawData = Object.fromEntries(new FormData(docForm).entries());
+            const index = parseInt(rawData.editIndex);
+            
+            // เตรียมรูปแบบวันที่แบบไทยสำหรับ Sheet
+            const d = new Date(rawData.docDate);
+            const thaiDate = `${d.getDate()} ${monthsFull[d.getMonth()]} ${d.getFullYear() + 543}`;
+
+            const docData = {
+                regNo: rawData.regNo,
+                docNo: rawData.docNo,
+                docDate: thaiDate,
+                sender: rawData.sender,
+                receiver: rawData.receiver,
+                subject: rawData.subject,
+                action: index === -1 ? 'add' : 'edit',
+                rowIndex: index
+            };
+
+            try {
+                // ส่งข้อมูล
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(docData)
+                });
+
+                // อัปเดต UI ทันทีไม่ต้องรอ Fetch
+                if (index === -1) {
+                    documents.push(docData);
+                } else {
+                    documents[index] = docData;
+                }
+                localStorage.setItem('doc_registry', JSON.stringify(documents));
+                
+                isEditing = false;
+                docForm.reset();
+                setFormDefaults();
+                renderTable();
+                
+                submitBtn.innerHTML = '<span>สำเร็จ!</span>';
+                submitBtn.className = 'px-8 py-2 bg-green-600 text-white rounded-md flex items-center';
+                
+                setTimeout(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnHtml;
+                    submitBtn.className = 'px-8 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 shadow-md flex items-center';
+                    fetchDocuments(); // รีเฟรชข้อมูลจริง
+                }, 2000);
+
+            } catch (error) {
+                console.error('Submit Error:', error);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<span>ลองใหม่</span>';
+            }
+        });
+
+        document.getElementById('refreshBtn').addEventListener('click', fetchDocuments);
+        document.getElementById('printBtn').addEventListener('click', () => window.print());
+        document.getElementById('searchInput').addEventListener('input', (e) => renderTable(e.target.value));
+        document.getElementById('resetBtn').addEventListener('click', () => setTimeout(setFormDefaults, 10));
+
+        window.onload = fetchDocuments;
+    </script>
+</body>
+</html>
