@@ -31,22 +31,58 @@
             100% { transform: rotate(360deg); }
         }
 
+        /* Modal Animation */
+        .modal-active {
+            display: flex !important;
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
         @media print {
             body { background-color: white; padding: 0; }
             .no-print { display: none !important; }
             .print-only { display: block !important; }
             .form-container { display: none !important; }
             .max-w-6xl { max-width: 100% !important; margin: 0 !important; }
-            table { width: 100% !important; border-collapse: collapse !important; }
-            th, td { border: 1px solid #000 !important; padding: 8px !important; font-size: 10pt !important; color: black !important; }
+            table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
+            th, td { border: 1px solid #000 !important; padding: 4px 6px !important; font-size: 10pt !important; color: black !important; word-wrap: break-word !important; }
             th { background-color: #f2f2f2 !important; }
             .shadow-md, .rounded-lg { box-shadow: none !important; border-radius: 0 !important; border: none !important; }
             .action-col { display: none !important; }
+            
+            /* กำหนดความกว้างคอลัมน์ขณะพิมพ์ */
+            .col-reg { width: 7%; }
+            .col-doc-no { width: 12%; }
+            .col-date { width: 13%; }
+            .col-sender { width: 12%; }
+            .col-receiver { width: 13%; }
+            .col-subject { width: 43%; } /* ปรับให้กว้างขึ้นมากที่สุด */
         }
         .print-only { display: none; }
     </style>
 </head>
 <body class="p-4 md:p-8">
+
+    <!-- Success Modal -->
+    <div id="successModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden transform transition-all">
+            <div class="bg-green-600 p-4 text-white flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div class="p-6">
+                <h3 class="text-xl font-bold text-center text-gray-800 mb-4">บันทึกข้อมูลสำเร็จแล้ว</h3>
+                <div id="modalSummary" class="space-y-2 text-sm text-gray-600 bg-gray-50 p-4 rounded-lg">
+                    <!-- Summary content will be injected here -->
+                </div>
+                <button onclick="closeModal()" class="mt-6 w-full bg-green-600 text-white py-2 rounded-lg font-semibold hover:bg-green-700 transition">ตกลง</button>
+            </div>
+        </div>
+    </div>
 
     <div class="max-w-6xl mx-auto">
         <div class="mb-8 text-center">
@@ -121,7 +157,7 @@
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                         </svg>
-                        พิมพ์รายงาน (เรียงเลขทะเบียน)
+                        พิมพ์รายงาน 
                     </button>
                 </div>
                 <div class="relative w-full md:w-64">
@@ -137,12 +173,12 @@
                 <table class="min-w-full divide-y divide-gray-200" id="mainTable">
                     <thead class="bg-gray-100">
                         <tr>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ทะเบียนส่ง</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">เลขที่</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ลงวันที่</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">จาก</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ถึง</th>
-                            <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">เรื่อง</th>
+                            <th class="col-reg px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ทะเบียนส่ง</th>
+                            <th class="col-doc-no px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">เลขที่</th>
+                            <th class="col-date px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ลงวันที่</th>
+                            <th class="col-sender px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">จาก</th>
+                            <th class="col-receiver px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ถึง</th>
+                            <th class="col-subject px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">เรื่อง</th>
                             <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase action-col no-print">จัดการ</th>
                         </tr>
                     </thead>
@@ -175,6 +211,8 @@
         const cancelEditBtn = document.getElementById('cancelEditBtn');
         const statusText = document.getElementById('statusText');
         const statusDot = document.getElementById('statusDot');
+        const successModal = document.getElementById('successModal');
+        const modalSummary = document.getElementById('modalSummary');
 
         const START_NUM = 1;
         const DOC_PREFIX = "ศธ 04218.49/";
@@ -251,12 +289,9 @@
                 return;
             }
 
-            // การเรียงลำดับข้อมูล
             if (sortAscending) {
-                // เรียงจากน้อยไปหามาก (สำหรับพิมพ์)
                 filteredDocs.sort((a, b) => parseInt(a.regNo || 0) - parseInt(b.regNo || 0));
             } else {
-                // เรียงจากมากไปหาน้อย (สำหรับใช้งานหน้าเว็บ)
                 filteredDocs.sort((a, b) => parseInt(b.regNo || 0) - parseInt(a.regNo || 0));
             }
 
@@ -265,12 +300,12 @@
                 const row = document.createElement('tr');
                 row.className = 'hover:bg-gray-50 transition border-b';
                 row.innerHTML = `
-                    <td class="px-4 py-4 whitespace-nowrap text-sm font-bold text-blue-800">${doc.regNo || ''}</td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${doc.docNo || ''}</td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${formatThaiDateDisplay(doc.docDate)}</td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${doc.sender || ''}</td>
-                    <td class="px-4 py-4 whitespace-nowrap text-sm text-gray-500">${doc.receiver || ''}</td>
-                    <td class="px-4 py-4 text-sm text-gray-500">${doc.subject || ''}</td>
+                    <td class="col-reg px-4 py-4 whitespace-nowrap text-sm font-bold text-blue-800">${doc.regNo || ''}</td>
+                    <td class="col-doc-no px-4 py-4 text-sm text-gray-500">${doc.docNo || ''}</td>
+                    <td class="col-date px-4 py-4 whitespace-nowrap text-sm text-gray-500">${formatThaiDateDisplay(doc.docDate)}</td>
+                    <td class="col-sender px-4 py-4 text-sm text-gray-500">${doc.sender || ''}</td>
+                    <td class="col-receiver px-4 py-4 text-sm text-gray-500">${doc.receiver || ''}</td>
+                    <td class="col-subject px-4 py-4 text-sm text-gray-500">${doc.subject || ''}</td>
                     <td class="px-4 py-4 whitespace-nowrap text-center text-sm font-medium action-col no-print">
                         <button onclick="prepareEdit(${originalIndex})" class="text-blue-600 hover:text-blue-900 bg-blue-50 p-1.5 rounded-md" title="แก้ไข">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -360,20 +395,17 @@
                 }
                 localStorage.setItem('doc_registry', JSON.stringify(documents));
                 
+                // Show Summary Modal
+                showSummary(docData);
+                
                 isEditing = false;
                 docForm.reset();
                 setFormDefaults();
                 renderTable();
                 
-                submitBtn.innerHTML = '<span>สำเร็จ!</span>';
-                submitBtn.className = 'px-8 py-2 bg-green-600 text-white rounded-md flex items-center';
-                
-                setTimeout(() => {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = originalBtnHtml;
-                    submitBtn.className = 'px-8 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 shadow-md flex items-center';
-                    fetchDocuments();
-                }, 2000);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+                fetchDocuments();
 
             } catch (error) {
                 console.error('Submit Error:', error);
@@ -382,17 +414,37 @@
             }
         });
 
-        // ฟังก์ชันสั่งพิมพ์โดยเรียงเลขทะเบียนน้อยไปมาก
+        function showSummary(data) {
+            modalSummary.innerHTML = `
+                <div class="grid grid-cols-3 gap-1">
+                    <span class="font-semibold text-gray-800">เลขทะเบียน:</span>
+                    <span class="col-span-2 text-blue-700 font-bold">${data.regNo}</span>
+                    
+                    <span class="font-semibold text-gray-800">เลขที่หนังสือ:</span>
+                    <span class="col-span-2">${data.docNo}</span>
+                    
+                    <span class="font-semibold text-gray-800">ลงวันที่:</span>
+                    <span class="col-span-2">${data.docDate}</span>
+                    
+                    <span class="font-semibold text-gray-800">ถึง:</span>
+                    <span class="col-span-2">${data.receiver}</span>
+                    
+                    <span class="font-semibold text-gray-800">เรื่อง:</span>
+                    <span class="col-span-2 text-gray-900">${data.subject}</span>
+                </div>
+            `;
+            successModal.classList.add('modal-active');
+        }
+
+        window.closeModal = function() {
+            successModal.classList.remove('modal-active');
+        }
+
         function printReport() {
             const currentSearch = document.getElementById('searchInput').value;
-            // 1. เรียงข้อมูลใหม่แบบน้อยไปมากในตารางก่อนพิมพ์
             renderTable(currentSearch, true);
-            
-            // 2. สั่งพิมพ์
             setTimeout(() => {
                 window.print();
-                
-                // 3. หลังพิมพ์ (หรือยกเลิก) ให้กลับมาเรียงแบบล่าสุดอยู่บนเหมือนเดิม
                 renderTable(currentSearch, false);
             }, 500);
         }
