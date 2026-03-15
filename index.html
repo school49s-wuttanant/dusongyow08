@@ -55,10 +55,11 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
                     </svg>
                 </div>
-                <h3 class="text-xl font-bold">บันทึกข้อมูลสำเร็จ</h3>
+                <h3 class="text-xl font-bold">ดำเนินการสำเร็จ</h3>
             </div>
             <div class="p-6">
                 <div id="modalSummary" class="space-y-3 text-sm"></div>
+                <div id="sheetStatus" class="mt-2 text-xs text-center font-semibold"></div>
                 <button onclick="closeModal()" class="mt-8 w-full bg-gray-800 text-white py-3 rounded-xl font-semibold hover:bg-black transition shadow-lg">ปิดหน้าต่างนี้</button>
             </div>
         </div>
@@ -180,6 +181,9 @@
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // --- CONFIGURATION ---
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxScE9E-q7Lnj7eEeE9se6VPhvEQQxmDPK66zmSthtkXn89L8lDOpwGahmGzXEyrcyt/exec"; 
+
         const firebaseConfig = {
             apiKey: "AIzaSyDR5eQWv_rVY7HN5K1RZJuNtbNxKEiCCug",
             authDomain: "dys002-a8ae5.firebaseapp.com",
@@ -222,7 +226,7 @@
                 documents = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                 applyFiltersAndRender();
                 if (!isEditing) setDefaults();
-            });
+            }, (err) => console.error("Snapshot error:", err));
         }
 
         function setDefaults() {
@@ -274,11 +278,34 @@
             document.getElementById('nextPage').disabled = currentPage >= totalPages;
         }
 
-        // --- ฟังก์ชันพิมพ์หน้าต่างใหม่ (เรียงน้อยไปมาก) ---
-        function openPrintWindow() {
-            // เรียงข้อมูลจากน้อยไปมากสำหรับรายงานพิมพ์
-            const printSorted = [...filteredDocuments].sort((a,b) => (parseInt(a.regNo) || 0) - (parseInt(b.regNo) || 0));
+        async function sendToGoogleSheet(data, action = "CREATE") {
+            if (!GOOGLE_SCRIPT_URL) return { success: false, message: "กรุณาตั้งค่า Google Script URL" };
             
+            try {
+                const payload = {
+                    ...data,
+                    action: action, // ระบุว่าเป็นการ CREATE หรือ UPDATE
+                    timestamp: new Date().toLocaleString('th-TH')
+                };
+
+                await fetch(GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    cache: 'no-cache',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                return { success: true, message: "บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว" };
+            } catch (error) {
+                console.error("Sheet Error:", error);
+                return { success: false, message: "ไม่สามารถส่งข้อมูลไป Sheet ได้" };
+            }
+        }
+
+        // --- ฟังก์ชันพิมพ์หน้าต่างใหม่ ---
+        function openPrintWindow() {
+            const printSorted = [...filteredDocuments].sort((a,b) => (parseInt(a.regNo) || 0) - (parseInt(b.regNo) || 0));
             const printWindow = window.open('', '_blank');
             const termDisplay = searchInput.value ? ` (ค้นหา: ${searchInput.value})` : '';
             
@@ -296,22 +323,14 @@
                         th { background-color: #f2f2f2; font-weight: bold; }
                         .text-center { text-align: center; }
                         @page { size: landscape; margin: 1cm; }
-                        @media print {
-                            .no-print { display: none; }
-                        }
-                        .print-btn { 
-                            display: block; width: 200px; margin: 20px auto; 
-                            padding: 10px; background: #059669; color: white; 
-                            text-align: center; border-radius: 5px; cursor: pointer;
-                            text-decoration: none; font-weight: bold;
-                        }
+                        @media print { .no-print { display: none; } }
+                        .print-btn { display: block; width: 200px; margin: 20px auto; padding: 10px; background: #059669; color: white; text-align: center; border-radius: 5px; cursor: pointer; font-weight: bold; }
                     </style>
                     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
                 </head>
                 <body>
                     <div class="no-print">
                         <button class="print-btn" onclick="window.print()">สั่งพิมพ์รายการ (Ctrl+P)</button>
-                        <p style="color: red; font-size: 12px;">* กดปุ่มสีเขียวเพื่อเริ่มการพิมพ์ *</p>
                     </div>
                     <h2>รายงานทะเบียนหนังสือส่ง โรงเรียนบ้านดุซงยอ</h2>
                     <p>ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH')} ${termDisplay}</p>
@@ -375,6 +394,9 @@
         
         document.getElementById('confirmDeleteBtn').onclick = async () => {
             if (itemToDeleteId) {
+                const d = documents.find(x => x.id === itemToDeleteId);
+                // ส่งข้อมูลลบไป Sheet ด้วย
+                await sendToGoogleSheet({ regNo: d.regNo, subject: d.subject }, "DELETE");
                 await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs', itemToDeleteId));
                 window.closeDeleteModal();
             }
@@ -403,11 +425,21 @@
             btn.innerHTML = '<div class="loader"></div> กำลังบันทึก...';
 
             try {
+                let sheetRes;
                 if (isEditing) {
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs', document.getElementById('editDocId').value), data);
+                    const docId = document.getElementById('editDocId').value;
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs', docId), data);
+                    // ส่งอัปเดตไป Sheet
+                    sheetRes = await sendToGoogleSheet(data, "UPDATE");
                 } else {
                     await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs'), { ...data, createdAt: serverTimestamp() });
+                    // ส่งเพิ่มใหม่ไป Sheet
+                    sheetRes = await sendToGoogleSheet(data, "CREATE");
                 }
+                
+                const statusEl = document.getElementById('sheetStatus');
+                statusEl.innerText = sheetRes.message;
+                statusEl.className = sheetRes.success ? "mt-2 text-xs text-center font-semibold text-green-600" : "mt-2 text-xs text-center font-semibold text-orange-500";
                 
                 showPopUpSummary(data);
                 isEditing = false;
@@ -416,7 +448,8 @@
                 document.getElementById('formTitle').innerText = "เพิ่มรายการหนังสือส่ง";
                 setDefaults();
             } catch (err) {
-                alert("เกิดข้อผิดพลาดในการบันทึก");
+                console.error("Submit error:", err);
+                alert("เกิดข้อผิดพลาดในการบันทึกข้อมูลลง Firebase");
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = "บันทึกข้อมูล";
@@ -426,6 +459,7 @@
         function showPopUpSummary(data) {
             document.getElementById('modalSummary').innerHTML = `
                 <div class="space-y-2">
+                    <p><b>สถานะ:</b> <span class="${isEditing ? 'text-blue-600' : 'text-green-600'} font-bold">${isEditing ? 'แก้ไขข้อมูลเรียบร้อย' : 'เพิ่มข้อมูลใหม่เรียบร้อย'}</span></p>
                     <p><b>ทะเบียนส่ง:</b> <span class="text-blue-600">${data.regNo}</span></p>
                     <p><b>เลขที่หนังสือ:</b> ${data.docNo}</p>
                     <p><b>ลงวันที่:</b> ${data.docDateStr}</p>
@@ -441,7 +475,10 @@
         document.getElementById('nextPage').onclick = () => { currentPage++; renderWebTable(); };
         searchInput.oninput = () => { currentPage = 1; applyFiltersAndRender(); };
         document.getElementById('printBtn').onclick = openPrintWindow;
-        window.closeModal = () => document.getElementById('successModal').classList.remove('modal-active');
+        window.closeModal = () => {
+            document.getElementById('successModal').classList.remove('modal-active');
+            document.getElementById('sheetStatus').innerText = "";
+        };
         document.getElementById('cancelEditBtn').onclick = () => {
             isEditing = false;
             docForm.reset();
