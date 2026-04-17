@@ -59,6 +59,14 @@
 </head>
 <body class="p-4 md:p-8">
 
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-30 z-[60] flex items-center justify-center hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl flex flex-col items-center">
+            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-700 mb-4"></div>
+            <p class="text-sm font-bold text-gray-700">กำลังบันทึกข้อมูลลง Google Sheets...</p>
+        </div>
+    </div>
+
     <!-- Success Modal -->
     <div id="successModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black bg-opacity-50 no-print">
         <div class="bg-white rounded-lg shadow-2xl p-6 md:p-8 max-w-lg w-full mx-4 modal-fade-in">
@@ -115,9 +123,15 @@
         <div class="bg-blue-900 text-white p-6 no-print flex justify-between items-center">
             <div>
                 <h1 class="text-2xl font-bold mb-1 text-white">ทะเบียนหนังสือส่ง - โรงเรียนบ้านดุซงยอ</h1>
-                <div class="flex items-center space-x-2">
-                    <span id="authIndicator" class="w-2 h-2 rounded-full bg-red-500"></span>
-                    <p class="text-blue-100 text-xs opacity-80 italic" id="authStatus">กำลังเชื่อมต่อฐานข้อมูล...</p>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <span id="authIndicator" class="w-2 h-2 rounded-full bg-red-500"></span>
+                        <p class="text-blue-100 text-xs opacity-80 italic" id="authStatus">กำลังเชื่อมต่อฐานข้อมูล...</p>
+                    </div>
+                    <div class="flex items-center space-x-2 border-l border-blue-700 pl-4">
+                        <span id="sheetIndicator" class="w-2 h-2 rounded-full bg-gray-400"></span>
+                        <p class="text-blue-100 text-xs opacity-80 italic" id="sheetStatus">Google Sheets: ยังไม่ได้เชื่อมต่อ</p>
+                    </div>
                 </div>
             </div>
             <div id="syncStatus" class="hidden animate-pulse bg-amber-400 text-blue-900 px-3 py-1 rounded-full text-xs font-bold">
@@ -169,7 +183,7 @@
                 <div class="md:col-span-3 flex justify-end space-x-2 mt-2">
                     <button type="button" onclick="cancelEdit()" id="cancelBtn" class="hidden px-5 py-2 bg-gray-400 text-white rounded-lg font-bold shadow hover:bg-gray-500 transition">ยกเลิกแก้ไข</button>
                     <button type="button" onclick="clearForm()" id="clearBtn" class="px-5 py-2 bg-gray-200 text-gray-700 rounded-lg font-bold shadow hover:bg-gray-300 transition">ล้างฟอร์ม</button>
-                    <button type="submit" id="submitBtn" class="px-8 py-2 bg-blue-700 text-white rounded-lg font-bold shadow-lg hover:bg-blue-800 transition">บันทึกลงทะเบียน</button>
+                    <button type="submit" id="submitBtn" class="px-8 py-2 bg-blue-700 text-white rounded-lg font-bold shadow-lg hover:bg-blue-800 transition">บันทึกข้อมูลและส่ง Google Sheets</button>
                 </div>
             </form>
         </div>
@@ -234,6 +248,9 @@
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // *** ใส่ Web App URL ที่ได้จาก Google Apps Script ที่นี่ ***
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbyqTkzdlTzaynLhbedOlwsJ1wdpxqnqYlTU7G1JCBfp71Hg1gr0B8M0HwiXaTaOrgRt/exec"; 
+
         // Global Variables
         const DOC_PREFIX = "ศธ 04218.49/";
         const DEFAULT_SENDER = "ผู้อำนวยการโรงเรียนบ้านดุซงยอ";
@@ -269,6 +286,7 @@
         const successModal = document.getElementById('successModal');
         const regIdInput = document.getElementById('regId');
         const docNumberInput = document.getElementById('docNumber');
+        const loadingOverlay = document.getElementById('loadingOverlay');
 
         // Authentication Init
         const initAuth = async () => {
@@ -289,6 +307,7 @@
                 document.getElementById('authIndicator').className = "w-2 h-2 rounded-full bg-green-500";
                 document.getElementById('authStatus').innerText = "เชื่อมต่อระบบคลาวด์สำเร็จ";
                 setupRealtimeListener();
+                checkSheetConnection();
             } else {
                 document.getElementById('authIndicator').className = "w-2 h-2 rounded-full bg-red-500";
                 document.getElementById('authStatus').innerText = "ไม่ได้เชื่อมต่อ";
@@ -296,6 +315,37 @@
         });
 
         initAuth();
+
+        function checkSheetConnection() {
+            const indicator = document.getElementById('sheetIndicator');
+            const status = document.getElementById('sheetStatus');
+            if (GOOGLE_SHEET_URL && !GOOGLE_SHEET_URL.includes("YOUR_APPS_SCRIPT")) {
+                indicator.className = "w-2 h-2 rounded-full bg-green-500";
+                status.innerText = "Google Sheets: พร้อมเชื่อมต่อ";
+            } else {
+                indicator.className = "w-2 h-2 rounded-full bg-amber-500";
+                status.innerText = "Google Sheets: ยังไม่ได้ตั้งค่า URL";
+            }
+        }
+
+        // Send to Google Sheets
+        async function sendToGoogleSheets(data) {
+            if (!GOOGLE_SHEET_URL || GOOGLE_SHEET_URL.includes("YOUR_APPS_SCRIPT")) return false;
+            try {
+                // Using POST via fetch (mode: no-cors is often required for simple GAS setups)
+                await fetch(GOOGLE_SHEET_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    cache: 'no-cache',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                return true;
+            } catch (error) {
+                console.error("Sheet Sync Error:", error);
+                return false;
+            }
+        }
 
         // Firestore Listener
         function setupRealtimeListener() {
@@ -457,6 +507,7 @@
             };
 
             syncStatus.classList.remove('hidden');
+            loadingOverlay.classList.remove('hidden');
 
             try {
                 if (isEditing) {
@@ -464,15 +515,21 @@
                     const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'docRecords', id);
                     await setDoc(docRef, formData, { merge: true });
                     isEditing = false;
+                    document.getElementById('submitBtn').innerText = 'บันทึกข้อมูลและส่ง Google Sheets';
                 } else {
                     const recordsCol = collection(db, 'artifacts', appId, 'public', 'data', 'docRecords');
                     await addDoc(recordsCol, formData);
+                    
+                    // Only send NEW records to Google Sheets
+                    await sendToGoogleSheets(formData);
                 }
                 showSuccess(formData);
                 clearForm();
             } catch (error) {
                 console.error("Save Error:", error);
+                alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล");
             } finally {
+                loadingOverlay.classList.add('hidden');
                 setTimeout(() => syncStatus.classList.add('hidden'), 500);
             }
         });
@@ -498,7 +555,7 @@
 
         window.deleteRecord = async (id) => {
             if (!currentUser) return;
-            if(confirm('คุณต้องการลบรายการนี้ใช่หรือไม่? ข้อมูลจะถูกลบออกจากฐานข้อมูลคลาวด์ถาวร')) {
+            if(confirm('คุณต้องการลบรายการนี้ใช่หรือไม่? ข้อมูลจะถูกลบออกจากฐานข้อมูลคลาวด์ถาวร (ข้อมูลใน Google Sheets จะยังคงอยู่)')) {
                 try {
                     const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'docRecords', id);
                     await deleteDoc(docRef);
@@ -511,7 +568,7 @@
         window.closeModal = () => successModal.classList.add('hidden');
         window.cancelEdit = () => {
             isEditing = false;
-            document.getElementById('submitBtn').innerText = 'บันทึกลงทะเบียน';
+            document.getElementById('submitBtn').innerText = 'บันทึกข้อมูลและส่ง Google Sheets';
             document.getElementById('cancelBtn').classList.add('hidden');
             clearForm();
         };
