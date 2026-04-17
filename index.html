@@ -3,489 +3,559 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบทะเบียนหนังสือส่ง</title>
+    <title>ทะเบียนหนังสือส่ง - โรงเรียนบ้านดุซงยอ</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Sarabun', sans-serif;
-            background-color: #f0f2f5;
+            background-color: #f8fafc;
         }
-        .form-container {
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        .loader {
-            border: 3px solid #f3f3f3;
-            border-radius: 50%;
-            border-top: 3px solid #ffffff;
-            width: 20px;
-            height: 20px;
-            animation: spin 1s linear infinite;
-            display: inline-block;
-            margin-right: 8px;
-        }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            body {
+                background-color: white;
+            }
+            .container {
+                max-width: 100% !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                shadow: none !important;
+            }
+            table {
+                width: 100% !important;
+                font-size: 11px;
+                border-collapse: collapse !important;
+            }
+            td, th {
+                padding: 4px !important;
+                border: 1px solid #000 !important;
+                word-wrap: break-word;
+            }
+            #tableBody {
+                display: table-row-group !important;
+            }
+            #tableBody tr {
+                display: table-row !important;
+            }
         }
 
-        .modal-active {
-            display: flex !important;
-            animation: fadeIn 0.3s ease-out;
+        /* Animation for Modal */
+        .modal-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
         }
         @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
         }
-
-        /* สำหรับซ่อน print container ในหน้าหลักเสมอ */
-        #printTableContainer { display: none; }
     </style>
 </head>
 <body class="p-4 md:p-8">
 
     <!-- Success Modal -->
-    <div id="successModal" class="fixed inset-0 bg-black bg-opacity-60 z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all">
-            <div class="bg-blue-600 p-5 text-white flex flex-col items-center justify-center">
-                <div class="bg-white p-2 rounded-full mb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+    <div id="successModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black bg-opacity-50 no-print">
+        <div class="bg-white rounded-lg shadow-2xl p-6 md:p-8 max-w-lg w-full mx-4 modal-fade-in">
+            <div class="text-center mb-6">
+                <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+                    <svg class="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
                 </div>
-                <h3 class="text-xl font-bold">ดำเนินการสำเร็จ</h3>
+                <h3 class="text-xl font-bold text-gray-900">บันทึกข้อมูลสำเร็จ!</h3>
+                <p class="text-gray-500 text-sm">ตรวจสอบรายละเอียดรายงานด้านล่าง</p>
             </div>
-            <div class="p-6">
-                <div id="modalSummary" class="space-y-3 text-sm"></div>
-                <div id="sheetStatus" class="mt-2 text-xs text-center font-semibold"></div>
-                <button onclick="closeModal()" class="mt-8 w-full bg-gray-800 text-white py-3 rounded-xl font-semibold hover:bg-black transition shadow-lg">ปิดหน้าต่างนี้</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Delete Modal -->
-    <div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl max-w-sm w-full overflow-hidden">
-            <div class="p-6 text-center">
-                <h3 class="text-lg font-bold text-gray-900 mb-2">ยืนยันการลบข้อมูล?</h3>
-                <p class="text-sm text-gray-500 mb-6">คุณกำลังจะลบรายการ <span id="deleteItemInfo" class="font-bold text-red-600"></span></p>
-                <div class="flex space-x-3">
-                    <button onclick="closeDeleteModal()" class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg">ยกเลิก</button>
-                    <button id="confirmDeleteBtn" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg">ยืนยัน</button>
+            
+            <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-2 mb-6">
+                <div class="grid grid-cols-3 gap-2">
+                    <span class="text-gray-500 text-sm font-medium">เลขทะเบียนส่ง:</span>
+                    <span id="modalRegId" class="col-span-2 text-sm text-gray-900 font-bold"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <span class="text-gray-500 text-sm font-medium">เลขที่:</span>
+                    <span id="modalDocNum" class="col-span-2 text-sm text-gray-900 font-bold"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 border-t pt-2">
+                    <span class="text-gray-500 text-sm font-medium">ลงวันที่:</span>
+                    <span id="modalDate" class="col-span-2 text-sm text-gray-900"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <span class="text-gray-500 text-sm font-medium">จาก:</span>
+                    <span id="modalSender" class="col-span-2 text-sm text-gray-900"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <span class="text-gray-500 text-sm font-medium">ถึง:</span>
+                    <span id="modalReceiver" class="col-span-2 text-sm text-gray-900"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 border-t pt-2">
+                    <span class="text-gray-500 text-sm font-medium font-bold">เรื่อง:</span>
+                    <span id="modalSubject" class="col-span-2 text-sm text-blue-700 font-bold"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <span class="text-gray-500 text-sm font-medium font-bold">ผู้รับผิดชอบ:</span>
+                    <span id="modalStaff" class="col-span-2 text-sm text-gray-900"></span>
                 </div>
             </div>
+
+            <button onclick="closeModal()" class="w-full py-3 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg transition duration-200">
+                รับทราบและตกลง
+            </button>
         </div>
     </div>
 
-    <div class="max-w-6xl mx-auto">
-        <div class="mb-8 text-center">
-            <h1 class="text-3xl font-bold text-blue-800 tracking-tight">ระบบทะเบียนหนังสือส่ง</h1>
-            <p class="text-gray-500 font-semibold">โรงเรียนบ้านดุซงยอ</p>
+    <div class="container mx-auto max-w-6xl bg-white shadow-xl rounded-lg overflow-hidden border border-gray-200">
+        
+        <!-- Header -->
+        <div class="bg-blue-900 text-white p-6 no-print flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold mb-1 text-white">ทะเบียนหนังสือส่ง - โรงเรียนบ้านดุซงยอ</h1>
+                <div class="flex items-center space-x-2">
+                    <span id="authIndicator" class="w-2 h-2 rounded-full bg-red-500"></span>
+                    <p class="text-blue-100 text-xs opacity-80 italic" id="authStatus">กำลังเชื่อมต่อฐานข้อมูล...</p>
+                </div>
+            </div>
+            <div id="syncStatus" class="hidden animate-pulse bg-amber-400 text-blue-900 px-3 py-1 rounded-full text-xs font-bold">
+                กำลังอัปเดตข้อมูล...
+            </div>
+        </div>
+
+        <div class="hidden print-only text-center my-8">
+            <h1 class="text-2xl font-bold text-black">ทะเบียนหนังสือส่ง</h1>
+            <p class="text-lg font-medium text-black">โรงเรียนบ้านดุซงยอ</p>
         </div>
 
         <!-- Form Section -->
-        <div class="form-container p-6 mb-8 border-t-4 border-blue-600">
-            <div class="flex justify-between items-center mb-6">
-                <h2 id="formTitle" class="text-lg font-semibold text-gray-700">เพิ่มรายการหนังสือส่ง</h2>
-                <div id="connectionStatus" class="flex items-center text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-                    <div id="statusDot" class="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>
-                    <span id="statusText">กำลังตรวจสอบ...</span>
-                </div>
-            </div>
-            
-            <form id="docForm" class="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <input type="hidden" id="editDocId" value="">
+        <div class="p-6 bg-gray-50 border-b no-print">
+            <form id="regForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input type="hidden" id="editId">
                 <div>
-                    <label class="block text-sm font-semibold text-gray-600 mb-1">ทะเบียนส่ง</label>
-                    <input type="number" id="regNo" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">เลขทะเบียนส่ง</label>
+                    <input type="number" id="regId" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border bg-white focus:ring-blue-500 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-gray-600 mb-1">เลขที่หนังสือ</label>
-                    <input type="text" id="docNo" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg font-bold text-blue-700 focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">เลขที่หนังสือ</label>
+                    <input type="text" id="docNumber" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border bg-white focus:ring-blue-500 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-gray-600 mb-1">ลงวันที่</label>
-                    <input type="date" id="docDate" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">ลงวันที่</label>
+                    <input type="date" id="docDate" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-gray-600 mb-1">จาก</label>
-                    <input type="text" id="sender" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">จาก</label>
+                    <input type="text" id="sender" required value="ผู้อำนวยการโรงเรียนบ้านดุซงยอ" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-gray-600 mb-1">ถึง</label>
-                    <input type="text" id="receiver" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">ถึง (ผู้รับ)</label>
+                    <input type="text" id="receiver" required value="ผอ.สพป.นราธิวาส เขต 3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-semibold text-gray-600 mb-1">เรื่อง</label>
-                    <input type="text" id="subject" required class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">ผู้รับผิดชอบ</label>
+                    <input type="text" id="staff" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500" placeholder="ชื่อเจ้าหน้าที่">
                 </div>
-                <div class="md:col-span-3 flex justify-end space-x-3 mt-4 border-t pt-5">
-                    <button type="button" id="cancelEditBtn" class="hidden px-5 py-2.5 bg-red-100 text-red-700 rounded-lg font-semibold hover:bg-red-200 transition">ยกเลิกแก้ไข</button>
-                    <button type="submit" id="submitBtn" class="px-10 py-2.5 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition shadow-md">
-                        <span id="btnText">บันทึกข้อมูล</span>
-                    </button>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">เรื่อง</label>
+                    <input type="text" id="subject" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500" placeholder="ระบุหัวข้อเรื่อง">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">หมายเหตุ</label>
+                    <input type="text" id="note" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div class="md:col-span-3 flex justify-end space-x-2 mt-2">
+                    <button type="button" onclick="cancelEdit()" id="cancelBtn" class="hidden px-5 py-2 bg-gray-400 text-white rounded-lg font-bold shadow hover:bg-gray-500 transition">ยกเลิกแก้ไข</button>
+                    <button type="button" onclick="clearForm()" id="clearBtn" class="px-5 py-2 bg-gray-200 text-gray-700 rounded-lg font-bold shadow hover:bg-gray-300 transition">ล้างฟอร์ม</button>
+                    <button type="submit" id="submitBtn" class="px-8 py-2 bg-blue-700 text-white rounded-lg font-bold shadow-lg hover:bg-blue-800 transition">บันทึกลงทะเบียน</button>
                 </div>
             </form>
         </div>
 
-        <!-- Table Display -->
-        <div class="bg-white rounded-xl shadow-md overflow-hidden">
-            <div class="p-4 bg-gray-50 border-b flex flex-col md:flex-row justify-between items-center gap-4">
-                <div class="flex items-center space-x-4">
-                    <h3 class="font-bold text-gray-700">รายการล่าสุด (หน้าละ 50 รายการ)</h3>
-                    <button id="printBtn" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 text-sm font-bold flex items-center transition">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
-                        พิมพ์รายงาน (หน้าต่างใหม่)
-                    </button>
-                </div>
-                <div class="relative w-full md:w-80">
-                    <input type="text" id="searchInput" placeholder="ค้นหา ทะเบียน, เลขที่, เรื่อง..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                    <div class="absolute left-3 top-2.5 text-gray-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    </div>
+        <div class="p-4 bg-white flex flex-col md:flex-row justify-between items-center no-print border-b gap-4">
+            <div class="flex items-center space-x-4 w-full md:w-auto">
+                <h2 class="text-lg font-semibold text-gray-800 flex items-center whitespace-nowrap">
+                    <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs mr-2">CLOUD</span>
+                    รายการหนังสือส่ง
+                </h2>
+                <!-- Search Input -->
+                <div class="relative w-full md:w-64">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </span>
+                    <input type="text" id="searchInput" oninput="handleSearch()" placeholder="ค้นหาเลขที่, เรื่อง..." class="pl-10 pr-4 py-1.5 w-full border rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500 outline-none transition">
                 </div>
             </div>
-
-            <!-- Web Screen Table -->
-            <div class="overflow-x-auto" id="mainTable">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-100">
-                        <tr>
-                            <th class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">ทะเบียน</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">เลขที่</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">วันที่</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">ถึง</th>
-                            <th class="px-4 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">เรื่อง</th>
-                            <th class="px-4 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider">จัดการ</th>
-                        </tr>
-                    </thead>
-                    <tbody id="dataTable" class="bg-white divide-y divide-gray-100"></tbody>
-                </table>
+            <div class="flex items-center space-x-2">
+                <button onclick="handlePrint()" class="px-4 py-1.5 bg-green-700 text-white rounded-lg text-sm font-bold shadow hover:bg-green-800 flex items-center">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v7h10z"></path></svg>
+                    พิมพ์ทะเบียนหนังสือ
+                </button>
             </div>
+        </div>
 
-            <!-- Pagination Controls -->
-            <div id="paginationControls" class="p-4 bg-white border-t flex justify-between items-center">
-                <div class="text-sm text-gray-500" id="pageInfo">กำลังโหลดข้อมูล...</div>
-                <div class="flex space-x-2">
-                    <button id="prevPage" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">ก่อนหน้า</button>
-                    <button id="nextPage" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">ถัดไป</button>
-                </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200" id="recordTable">
+                <thead class="bg-gray-100">
+                    <tr>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">ทะเบียนส่ง</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">เลขที่</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">ลงวันที่</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">จาก</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">ถึง</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">เรื่อง</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">ผู้รับผิดชอบ</th>
+                        <th class="px-3 py-3 text-left text-xs font-bold text-gray-500 border uppercase">หมายเหตุ</th>
+                        <th class="px-3 py-3 text-center text-xs font-bold text-gray-500 border no-print uppercase">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200" id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Section -->
+        <div class="p-4 bg-gray-50 border-t flex flex-col md:flex-row justify-between items-center no-print gap-4">
+            <div class="text-sm text-gray-600">
+                แสดงรายการที่ <span id="pageStart" class="font-bold">0</span> - <span id="pageEnd" class="font-bold">0</span> จากทั้งหมด <span id="totalRecords" class="font-bold">0</span> รายการ
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="changePage(-1)" id="prevPage" class="px-3 py-1 bg-white border rounded text-sm hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed">ก่อนหน้า</button>
+                <div id="pageNumbers" class="flex space-x-1"></div>
+                <button onclick="changePage(1)" id="nextPage" class="px-3 py-1 bg-white border rounded text-sm hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed">ถัดไป</button>
             </div>
         </div>
     </div>
 
+    <!-- Firebase SDKs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // --- CONFIGURATION ---
-        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxScE9E-q7Lnj7eEeE9se6VPhvEQQxmDPK66zmSthtkXn89L8lDOpwGahmGzXEyrcyt/exec"; 
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyDR5eQWv_rVY7HN5K1RZJuNtbNxKEiCCug",
-            authDomain: "dys002-a8ae5.firebaseapp.com",
-            projectId: "dys002-a8ae5",
-            storageBucket: "dys002-a8ae5.firebasestorage.app",
-            messagingSenderId: "111943368354",
-            appId: "1:111943368354:web:0af3b4e00daf22ac05a1fb",
-        };
+        // Global Variables
+        const DOC_PREFIX = "ศธ 04218.49/";
+        const DEFAULT_SENDER = "ผู้อำนวยการโรงเรียนบ้านดุซงยอ";
+        const DEFAULT_RECEIVER = "ผอ.สพป.นราธิวาส เขต 3";
+        const ITEMS_PER_PAGE = 50;
         
+        // Updated Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyCcLGfiXjPnzDdvsuEg7UQwzI1RpDLGpao",
+            authDomain: "dys04-7ce3c.firebaseapp.com",
+            projectId: "dys04-7ce3c",
+            storageBucket: "dys04-7ce3c.firebasestorage.app",
+            messagingSenderId: "68244679921",
+            appId: "1:68244679921:web:60ddabfa63a0e935f64d50",
+            measurementId: "G-WLZWS13CV9"
+        };
+
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        const appId = 'dys002-app';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 
-        // Elements
-        const dataTable = document.getElementById('dataTable');
-        const docForm = document.getElementById('docForm');
-        const searchInput = document.getElementById('searchInput');
-        
-        // State
-        let documents = [];
-        let filteredDocuments = [];
-        let currentPage = 1;
-        const itemsPerPage = 50;
+        let records = [];
+        let filteredRecords = [];
         let isEditing = false;
-        let itemToDeleteId = null;
+        let currentUser = null;
+        let currentPage = 1;
+        let searchQueryText = "";
 
-        // Auth
+        const regForm = document.getElementById('regForm');
+        const tableBody = document.getElementById('tableBody');
+        const syncStatus = document.getElementById('syncStatus');
+        const successModal = document.getElementById('successModal');
+        const regIdInput = document.getElementById('regId');
+        const docNumberInput = document.getElementById('docNumber');
+
+        // Authentication Init
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Auth Error:", error);
+            }
+        };
+
         onAuthStateChanged(auth, (user) => {
+            currentUser = user;
             if (user) {
-                document.getElementById('statusText').innerText = "Online";
-                document.getElementById('statusDot').className = 'w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse';
-                setupListener();
+                document.getElementById('authIndicator').className = "w-2 h-2 rounded-full bg-green-500";
+                document.getElementById('authStatus').innerText = "เชื่อมต่อระบบคลาวด์สำเร็จ";
+                setupRealtimeListener();
+            } else {
+                document.getElementById('authIndicator').className = "w-2 h-2 rounded-full bg-red-500";
+                document.getElementById('authStatus').innerText = "ไม่ได้เชื่อมต่อ";
             }
         });
-        signInAnonymously(auth);
 
-        function setupListener() {
-            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs'), (snapshot) => {
-                documents = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                applyFiltersAndRender();
-                if (!isEditing) setDefaults();
-            }, (err) => console.error("Snapshot error:", err));
+        initAuth();
+
+        // Firestore Listener
+        function setupRealtimeListener() {
+            if (!currentUser) return;
+            const recordsCol = collection(db, 'artifacts', appId, 'public', 'data', 'docRecords');
+            
+            onSnapshot(recordsCol, (snapshot) => {
+                records = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                handleSearch(); // Refresh list with current search
+                updateNextId();
+            }, (error) => {
+                console.error("Firestore Error:", error);
+            });
         }
 
-        function setDefaults() {
-            const nextNum = documents.length > 0 ? Math.max(...documents.map(d => parseInt(d.regNo) || 0)) + 1 : 1;
-            document.getElementById('regNo').value = nextNum;
-            document.getElementById('docNo').value = "ศธ 04218.49/" + nextNum;
-            document.getElementById('docDate').value = new Date().toISOString().split('T')[0];
-            document.getElementById('sender').value = "ผู้อำนวยการโรงเรียนบ้านดุซงยอ";
-        }
+        window.handleSearch = () => {
+            searchQueryText = document.getElementById('searchInput').value.toLowerCase();
+            
+            if (!searchQueryText) {
+                filteredRecords = [...records];
+            } else {
+                filteredRecords = records.filter(record => 
+                    (record.regId && record.regId.toString().includes(searchQueryText)) ||
+                    (record.docNumber && record.docNumber.toLowerCase().includes(searchQueryText)) ||
+                    (record.subject && record.subject.toLowerCase().includes(searchQueryText)) ||
+                    (record.sender && record.sender.toLowerCase().includes(searchQueryText)) ||
+                    (record.receiver && record.receiver.toLowerCase().includes(searchQueryText)) ||
+                    (record.staff && record.staff.toLowerCase().includes(searchQueryText))
+                );
+            }
+            
+            currentPage = 1; // Reset to page 1 when searching
+            renderTable();
+        };
 
-        function applyFiltersAndRender() {
-            const term = searchInput.value.toLowerCase();
-            filteredDocuments = documents.filter(d => 
-                d.regNo?.toString().includes(term) || 
-                d.subject?.toLowerCase().includes(term) || 
-                d.docNo?.toLowerCase().includes(term) ||
-                d.receiver?.toLowerCase().includes(term)
-            );
-            renderWebTable();
-        }
+        function renderTable(forPrint = false) {
+            tableBody.innerHTML = '';
+            
+            // Use filtered records if searching, otherwise all records
+            let targetRecords = searchQueryText ? filteredRecords : records;
 
-        function renderWebTable() {
-            const sorted = [...filteredDocuments].sort((a,b) => (parseInt(b.regNo) || 0) - (parseInt(a.regNo) || 0));
-            const totalPages = Math.ceil(sorted.length / itemsPerPage) || 1;
+            // Sort in memory (descending for UI, ascending for Print)
+            let sortedRecords = [...targetRecords].sort((a, b) => {
+                const idA = parseInt(a.regId) || 0;
+                const idB = parseInt(b.regId) || 0;
+                return forPrint ? idA - idB : idB - idA;
+            });
+
+            // Pagination Logic
+            const total = sortedRecords.length;
+            const totalPages = Math.ceil(total / ITEMS_PER_PAGE) || 1;
+            
             if (currentPage > totalPages) currentPage = totalPages;
+            
+            const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+            const endIndex = startIndex + ITEMS_PER_PAGE;
+            
+            // Slice records for current page if not printing
+            let displayRecords = forPrint ? sortedRecords : sortedRecords.slice(startIndex, endIndex);
 
-            const start = (currentPage - 1) * itemsPerPage;
-            const end = start + itemsPerPage;
-            const pageItems = sorted.slice(start, end);
+            if (displayRecords.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="9" class="px-3 py-8 text-center text-gray-500 italic">ไม่พบข้อมูลที่ค้นหา</td></tr>`;
+            }
 
-            dataTable.innerHTML = pageItems.map(d => `
-                <tr class="hover:bg-blue-50 transition">
-                    <td class="px-4 py-4 text-sm font-bold text-blue-700">${d.regNo}</td>
-                    <td class="px-4 py-4 text-sm text-gray-600 font-semibold">${d.docNo}</td>
-                    <td class="px-4 py-4 text-sm text-gray-500">${d.docDateStr || '-'}</td>
-                    <td class="px-4 py-4 text-sm text-gray-600">${d.receiver || '-'}</td>
-                    <td class="px-4 py-4 text-sm text-gray-600 truncate max-w-xs" title="${d.subject}">${d.subject}</td>
-                    <td class="px-4 py-4 text-center">
-                        <div class="flex justify-center space-x-2">
-                            <button onclick="window.prepareEdit('${d.id}')" class="p-1 text-blue-600 hover:bg-blue-100 rounded transition">แก้ไข</button>
-                            <button onclick="window.askDelete('${d.id}')" class="p-1 text-red-600 hover:bg-red-100 rounded transition">ลบ</button>
-                        </div>
+            displayRecords.forEach((record) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-3 py-3 text-sm border font-medium">${record.regId}</td>
+                    <td class="px-3 py-3 text-sm border">${record.docNumber}</td>
+                    <td class="px-3 py-3 text-sm border">${formatDate(record.docDate)}</td>
+                    <td class="px-3 py-3 text-sm border">${record.sender}</td>
+                    <td class="px-3 py-3 text-sm border">${record.receiver}</td>
+                    <td class="px-3 py-3 text-sm border">${record.subject}</td>
+                    <td class="px-3 py-3 text-sm border">${record.staff || '-'}</td>
+                    <td class="px-3 py-3 text-sm border">${record.note || '-'}</td>
+                    <td class="px-3 py-3 text-center border no-print whitespace-nowrap">
+                        <button onclick="window.editRecord('${record.id}')" class="text-blue-600 font-bold hover:underline mr-2">แก้ไข</button>
+                        <button onclick="window.deleteRecord('${record.id}')" class="text-red-500 font-bold hover:underline">ลบ</button>
                     </td>
-                </tr>
-            `).join('') || '<tr><td colspan="6" class="p-10 text-center text-gray-400">ไม่พบรายการข้อมูล</td></tr>';
+                `;
+                tableBody.appendChild(tr);
+            });
 
-            document.getElementById('pageInfo').innerText = `แสดงรายการที่ ${sorted.length ? start + 1 : 0}-${Math.min(end, sorted.length)} จาก ${sorted.length}`;
-            document.getElementById('prevPage').disabled = currentPage === 1;
-            document.getElementById('nextPage').disabled = currentPage >= totalPages;
-        }
-
-        async function sendToGoogleSheet(data, action = "CREATE") {
-            if (!GOOGLE_SCRIPT_URL) return { success: false, message: "กรุณาตั้งค่า Google Script URL" };
-            
-            try {
-                const payload = {
-                    ...data,
-                    action: action, // ระบุว่าเป็นการ CREATE หรือ UPDATE
-                    timestamp: new Date().toLocaleString('th-TH')
-                };
-
-                await fetch(GOOGLE_SCRIPT_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    cache: 'no-cache',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                
-                return { success: true, message: "บันทึกข้อมูลลง Google Sheet เรียบร้อยแล้ว" };
-            } catch (error) {
-                console.error("Sheet Error:", error);
-                return { success: false, message: "ไม่สามารถส่งข้อมูลไป Sheet ได้" };
+            if (!forPrint) {
+                updatePaginationUI(total, totalPages, startIndex, displayRecords.length);
             }
         }
 
-        // --- ฟังก์ชันพิมพ์หน้าต่างใหม่ ---
-        function openPrintWindow() {
-            const printSorted = [...filteredDocuments].sort((a,b) => (parseInt(a.regNo) || 0) - (parseInt(b.regNo) || 0));
-            const printWindow = window.open('', '_blank');
-            const termDisplay = searchInput.value ? ` (ค้นหา: ${searchInput.value})` : '';
+        function updatePaginationUI(total, totalPages, startIndex, currentCount) {
+            document.getElementById('totalRecords').innerText = total;
+            document.getElementById('pageStart').innerText = total === 0 ? 0 : startIndex + 1;
+            document.getElementById('pageEnd').innerText = startIndex + currentCount;
             
-            const html = `
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <title>พิมพ์รายงานทะเบียนหนังสือส่ง</title>
-                    <style>
-                        body { font-family: 'Sarabun', sans-serif; padding: 20px; line-height: 1.4; }
-                        h2 { text-align: center; margin-bottom: 5px; }
-                        p { text-align: center; margin-top: 0; color: #555; }
-                        table { width: 100%; border-collapse: collapse; margin-top: 20px; table-layout: fixed; }
-                        th, td { border: 1px solid black; padding: 8px; font-size: 13px; word-wrap: break-word; }
-                        th { background-color: #f2f2f2; font-weight: bold; }
-                        .text-center { text-align: center; }
-                        @page { size: landscape; margin: 1cm; }
-                        @media print { .no-print { display: none; } }
-                        .print-btn { display: block; width: 200px; margin: 20px auto; padding: 10px; background: #059669; color: white; text-align: center; border-radius: 5px; cursor: pointer; font-weight: bold; }
-                    </style>
-                    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
-                </head>
-                <body>
-                    <div class="no-print">
-                        <button class="print-btn" onclick="window.print()">สั่งพิมพ์รายการ (Ctrl+P)</button>
-                    </div>
-                    <h2>รายงานทะเบียนหนังสือส่ง โรงเรียนบ้านดุซงยอ</h2>
-                    <p>ข้อมูล ณ วันที่ ${new Date().toLocaleDateString('th-TH')} ${termDisplay}</p>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th width="8%">ทะเบียน</th>
-                                <th width="15%">เลขที่</th>
-                                <th width="12%">ลงวันที่</th>
-                                <th width="18%">จาก</th>
-                                <th width="18%">ถึง</th>
-                                <th>เรื่อง</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${printSorted.map(d => `
-                                <tr>
-                                    <td class="text-center">${d.regNo}</td>
-                                    <td>${d.docNo}</td>
-                                    <td class="text-center">${d.docDateStr || '-'}</td>
-                                    <td>${d.sender || '-'}</td>
-                                    <td>${d.receiver || '-'}</td>
-                                    <td>${d.subject}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </body>
-                </html>
-            `;
+            const prevBtn = document.getElementById('prevPage');
+            const nextBtn = document.getElementById('nextPage');
+            const pageNumbersDiv = document.getElementById('pageNumbers');
             
-            printWindow.document.write(html);
-            printWindow.document.close();
+            prevBtn.disabled = currentPage === 1;
+            nextBtn.disabled = currentPage === totalPages;
+            
+            pageNumbersDiv.innerHTML = '';
+            
+            // Showing first, last, and relative pages
+            const pagesToShow = [];
+            if (totalPages <= 5) {
+                for(let i=1; i<=totalPages; i++) pagesToShow.push(i);
+            } else {
+                pagesToShow.push(1);
+                if (currentPage > 3) pagesToShow.push('...');
+                for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) {
+                    pagesToShow.push(i);
+                }
+                if (currentPage < totalPages - 2) pagesToShow.push('...');
+                pagesToShow.push(totalPages);
+            }
+
+            pagesToShow.forEach(p => {
+                if (p === '...') {
+                    const span = document.createElement('span');
+                    span.className = "px-2 py-1 text-gray-400";
+                    span.innerText = p;
+                    pageNumbersDiv.appendChild(span);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.className = `px-3 py-1 border rounded text-sm ${currentPage === p ? 'bg-blue-600 text-white border-blue-600' : 'bg-white hover:bg-gray-100'}`;
+                    btn.innerText = p;
+                    btn.onclick = () => {
+                        currentPage = p;
+                        renderTable();
+                    };
+                    pageNumbersDiv.appendChild(btn);
+                }
+            });
         }
 
-        // Global Actions
-        window.prepareEdit = (id) => {
-            const d = documents.find(x => x.id === id);
-            if (!d) return;
-            isEditing = true;
-            document.getElementById('editDocId').value = d.id;
-            document.getElementById('regNo').value = d.regNo;
-            document.getElementById('docNo').value = d.docNo;
-            document.getElementById('docDate').value = d.rawDate || '';
-            document.getElementById('sender').value = d.sender;
-            document.getElementById('receiver').value = d.receiver;
-            document.getElementById('subject').value = d.subject;
-            document.getElementById('formTitle').innerText = "📝 แก้ไขข้อมูล (ทะเบียน " + d.regNo + ")";
-            document.getElementById('cancelEditBtn').classList.remove('hidden');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.changePage = (dir) => {
+            currentPage += dir;
+            renderTable();
         };
 
-        window.askDelete = (id) => {
-            const d = documents.find(x => x.id === id);
-            itemToDeleteId = id;
-            document.getElementById('deleteItemInfo').innerText = d.regNo + " (" + d.subject + ")";
-            document.getElementById('deleteModal').classList.add('modal-active');
-        };
+        regIdInput.addEventListener('input', () => {
+            if (!isEditing) docNumberInput.value = DOC_PREFIX + regIdInput.value;
+        });
 
-        window.closeDeleteModal = () => document.getElementById('deleteModal').classList.remove('modal-active');
-        
-        document.getElementById('confirmDeleteBtn').onclick = async () => {
-            if (itemToDeleteId) {
-                const d = documents.find(x => x.id === itemToDeleteId);
-                // ส่งข้อมูลลบไป Sheet ด้วย
-                await sendToGoogleSheet({ regNo: d.regNo, subject: d.subject }, "DELETE");
-                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs', itemToDeleteId));
-                window.closeDeleteModal();
-            }
-        };
-
-        docForm.onsubmit = async (e) => {
+        regForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const rawDate = document.getElementById('docDate').value;
-            const dateObj = new Date(rawDate);
-            const months = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
-            const thaiDate = `${dateObj.getDate()} ${months[dateObj.getMonth()]} ${dateObj.getFullYear() + 543}`;
+            if (!currentUser) return;
 
-            const data = {
-                regNo: parseInt(document.getElementById('regNo').value),
-                docNo: document.getElementById('docNo').value,
-                rawDate: rawDate,
-                docDateStr: thaiDate,
+            const formData = {
+                regId: regIdInput.value,
+                docNumber: docNumberInput.value,
+                docDate: document.getElementById('docDate').value,
                 sender: document.getElementById('sender').value,
                 receiver: document.getElementById('receiver').value,
                 subject: document.getElementById('subject').value,
-                updatedAt: serverTimestamp()
+                staff: document.getElementById('staff').value,
+                note: document.getElementById('note').value,
+                updatedAt: Date.now()
             };
 
-            const btn = document.getElementById('submitBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<div class="loader"></div> กำลังบันทึก...';
+            syncStatus.classList.remove('hidden');
 
             try {
-                let sheetRes;
                 if (isEditing) {
-                    const docId = document.getElementById('editDocId').value;
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs', docId), data);
-                    // ส่งอัปเดตไป Sheet
-                    sheetRes = await sendToGoogleSheet(data, "UPDATE");
+                    const id = document.getElementById('editId').value;
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'docRecords', id);
+                    await setDoc(docRef, formData, { merge: true });
+                    isEditing = false;
                 } else {
-                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'outgoing_docs'), { ...data, createdAt: serverTimestamp() });
-                    // ส่งเพิ่มใหม่ไป Sheet
-                    sheetRes = await sendToGoogleSheet(data, "CREATE");
+                    const recordsCol = collection(db, 'artifacts', appId, 'public', 'data', 'docRecords');
+                    await addDoc(recordsCol, formData);
                 }
-                
-                const statusEl = document.getElementById('sheetStatus');
-                statusEl.innerText = sheetRes.message;
-                statusEl.className = sheetRes.success ? "mt-2 text-xs text-center font-semibold text-green-600" : "mt-2 text-xs text-center font-semibold text-orange-500";
-                
-                showPopUpSummary(data);
-                isEditing = false;
-                docForm.reset();
-                document.getElementById('cancelEditBtn').classList.add('hidden');
-                document.getElementById('formTitle').innerText = "เพิ่มรายการหนังสือส่ง";
-                setDefaults();
-            } catch (err) {
-                console.error("Submit error:", err);
-                alert("เกิดข้อผิดพลาดในการบันทึกข้อมูลลง Firebase");
+                showSuccess(formData);
+                clearForm();
+            } catch (error) {
+                console.error("Save Error:", error);
             } finally {
-                btn.disabled = false;
-                btn.innerHTML = "บันทึกข้อมูล";
+                setTimeout(() => syncStatus.classList.add('hidden'), 500);
+            }
+        });
+
+        // Global functions for inline attributes
+        window.editRecord = (id) => {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+            isEditing = true;
+            document.getElementById('editId').value = id;
+            regIdInput.value = record.regId;
+            docNumberInput.value = record.docNumber;
+            document.getElementById('docDate').value = record.docDate;
+            document.getElementById('sender').value = record.sender;
+            document.getElementById('receiver').value = record.receiver;
+            document.getElementById('subject').value = record.subject;
+            document.getElementById('staff').value = record.staff;
+            document.getElementById('note').value = record.note;
+            document.getElementById('submitBtn').innerText = 'บันทึกการแก้ไข';
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.deleteRecord = async (id) => {
+            if (!currentUser) return;
+            if(confirm('คุณต้องการลบรายการนี้ใช่หรือไม่? ข้อมูลจะถูกลบออกจากฐานข้อมูลคลาวด์ถาวร')) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'docRecords', id);
+                    await deleteDoc(docRef);
+                } catch (error) {
+                    console.error("Delete Error:", error);
+                }
             }
         };
 
-        function showPopUpSummary(data) {
-            document.getElementById('modalSummary').innerHTML = `
-                <div class="space-y-2">
-                    <p><b>สถานะ:</b> <span class="${isEditing ? 'text-blue-600' : 'text-green-600'} font-bold">${isEditing ? 'แก้ไขข้อมูลเรียบร้อย' : 'เพิ่มข้อมูลใหม่เรียบร้อย'}</span></p>
-                    <p><b>ทะเบียนส่ง:</b> <span class="text-blue-600">${data.regNo}</span></p>
-                    <p><b>เลขที่หนังสือ:</b> ${data.docNo}</p>
-                    <p><b>ลงวันที่:</b> ${data.docDateStr}</p>
-                    <p><b>ถึง:</b> ${data.receiver}</p>
-                    <p><b>เรื่อง:</b> ${data.subject}</p>
-                </div>
-            `;
-            document.getElementById('successModal').classList.add('modal-active');
+        window.closeModal = () => successModal.classList.add('hidden');
+        window.cancelEdit = () => {
+            isEditing = false;
+            document.getElementById('submitBtn').innerText = 'บันทึกลงทะเบียน';
+            document.getElementById('cancelBtn').classList.add('hidden');
+            clearForm();
+        };
+        window.clearForm = () => {
+            regForm.reset();
+            document.getElementById('docDate').valueAsDate = new Date();
+            document.getElementById('sender').value = DEFAULT_SENDER;
+            document.getElementById('receiver').value = DEFAULT_RECEIVER;
+            updateNextId();
+        };
+        window.handlePrint = () => {
+            renderTable(true);
+            setTimeout(() => { 
+                window.print(); 
+                renderTable(); // Reset back to paginated view after print
+            }, 500);
+        };
+
+        function showSuccess(data) {
+            document.getElementById('modalRegId').innerText = data.regId;
+            document.getElementById('modalDocNum').innerText = data.docNumber;
+            document.getElementById('modalDate').innerText = formatDate(data.docDate);
+            document.getElementById('modalSender').innerText = data.sender;
+            document.getElementById('modalReceiver').innerText = data.receiver;
+            document.getElementById('modalSubject').innerText = data.subject;
+            document.getElementById('modalStaff').innerText = data.staff || '-';
+            successModal.classList.remove('hidden');
         }
 
-        // Navigation
-        document.getElementById('prevPage').onclick = () => { if (currentPage > 1) { currentPage--; renderWebTable(); }};
-        document.getElementById('nextPage').onclick = () => { currentPage++; renderWebTable(); };
-        searchInput.oninput = () => { currentPage = 1; applyFiltersAndRender(); };
-        document.getElementById('printBtn').onclick = openPrintWindow;
-        window.closeModal = () => {
-            document.getElementById('successModal').classList.remove('modal-active');
-            document.getElementById('sheetStatus').innerText = "";
-        };
-        document.getElementById('cancelEditBtn').onclick = () => {
-            isEditing = false;
-            docForm.reset();
-            setDefaults();
-            document.getElementById('cancelEditBtn').classList.add('hidden');
-            document.getElementById('formTitle').innerText = "เพิ่มรายการหนังสือส่ง";
-        };
+        function updateNextId() {
+            if (isEditing) return;
+            const nextId = records.length === 0 ? 1 : Math.max(...records.map(r => parseInt(r.regId) || 0)) + 1;
+            regIdInput.value = nextId;
+            docNumberInput.value = DOC_PREFIX + nextId;
+        }
+
+        function formatDate(dateStr) {
+            if(!dateStr) return '-';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        // Initialize Form
+        document.getElementById('docDate').valueAsDate = new Date();
     </script>
 </body>
 </html>
